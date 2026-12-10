@@ -1,0 +1,32 @@
+# 环境与密钥（任何真实凭据都不得入库）
+.env
+.env.*
+!.env.example
+
+# 运行时数据（含用户账户与积分，绝不入库）
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/test_*.png
+data/test_*.svg
+data/map_demo.html
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# 测试与缓存
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 编辑器 / 系统
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# 工作区记忆（本地协作数据，不随代码发布）
+.workbuddy/

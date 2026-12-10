@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EstateIntel · 地段地图与周边配套</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#ffffff; --ink:#1b2333; --muted:#6b7688;
+    --line:#e5e9f0; --accent:#2559d6; --accent-soft:#eef3ff;
+    --good:#0f8a5f; --bad:#c2413b; --warn:#a86a10;
+    --shadow:0 1px 2px rgba(20,30,60,.04),0 8px 24px rgba(20,30,60,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px;line-height:1.6}
+  header{height:60px;flex:0 0 60px;background:var(--card);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:10}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+  .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#2559d6,#49a3e8);
+    color:#fff;display:grid;place-items:center;font-size:16px}
+  a.back{color:var(--accent);text-decoration:none;font-size:13px;font-weight:600;border:1px solid var(--line);
+    padding:5px 11px;border-radius:8px;background:#fff}
+  a.back:hover{background:var(--accent-soft);border-color:var(--accent)}
+  .wrap{flex:1;display:flex;min-height:0}
+  aside{width:290px;flex:0 0 290px;background:var(--card);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;min-height:0}
+  .aside-head{padding:12px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px;color:#33405a;
+    display:flex;justify-content:space-between;align-items:center}
+  .aside-head span.hint{font-weight:500;color:var(--muted);font-size:11px}
+  .list{flex:1;overflow-y:auto;padding:8px}
+  .item{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border-radius:10px;cursor:pointer;
+    border:1px solid transparent}
+  .item:hover{background:#f6f8fc}
+  .item.active{background:var(--accent-soft);border-color:#dbe6ff}
+  .score{flex:0 0 42px;height:42px;border-radius:9px;display:grid;place-items:center;font-weight:700;
+    font-size:13px;color:#fff;background:#98a4b8}
+  .item .nm{font-weight:600;font-size:13px;line-height:1.35}
+  .item .sub{color:var(--muted);font-size:11px}
+  main{flex:1;position:relative;min-width:0}
+  #map{width:100%;height:100%;background:#e9eef6}
+  .detail{position:absolute;right:14px;top:14px;width:300px;max-height:calc(100% - 28px);overflow-y:auto;
+    background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);
+    padding:14px}
+  .detail h3{margin:0 0 4px;font-size:15px}
+  .detail .muted{color:var(--muted);font-size:12px}
+  .tag{display:inline-block;background:var(--accent-soft);color:var(--accent);border:1px solid #dbe6ff;
+    border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;margin-right:6px}
+  .poi-btns{display:flex;gap:6px;flex-wrap:wrap;margin:11px 0 4px}
+  .poi-btns button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;
+    font-size:12px;cursor:pointer;color:#33405a}
+  .poi-btns button:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .poi-btns button:disabled{opacity:.45;cursor:not-allowed}
+  .poi{font-size:12px;border-top:1px dashed var(--line);padding:7px 0}
+  .poi b{font-weight:600}
+  .poi .d{color:var(--muted)}
+  .notice{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.95);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;font-size:11px;color:var(--muted);max-width:420px}
+  .err{padding:16px;color:var(--bad);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">◈</div>EstateIntel · 地段地图</div>
+  <div>
+    <a class="back" href="/">← 回到对话</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside>
+    <div class="aside-head">追踪地段 <span class="hint" id="cnt"></span></div>
+    <div class="list" id="list"></div>
+  </aside>
+  <main>
+    <div id="map"></div>
+    <div class="detail" id="detail">
+      <h3>选择左侧地段</h3>
+      <div class="muted">点击地段或地图标记，查看评分与周边配套。</div>
+    </div>
+    <div class="notice">
+      底图由腾讯位置服务提供（GCJ-02）。国内地段可查周边学校/地铁/医院；海外地段无国内 POI 数据，
+      仅显示位置与评分。评分为示例模型口径，非投资建议。
+    </div>
+  </main>
+</div>
+
+<!-- 地图配置：proxy = 内置代理（无需 key）；key = 自行申请的腾讯地图 key -->
+<script id="map-config" type="application/json">{"mode":"proxy","key":""}</script>
+<script type="application/json" id="locations-data">
+__LOCATIONS_JSON__
+</script>
+<script>
+(function () {
+  const cfg = JSON.parse(document.getElementById('map-config').textContent);
+  const LOCATIONS = JSON.parse(document.getElementById('locations-data').textContent);
+  const listEl = document.getElementById('list');
+  const detailEl = document.getElementById('detail');
+  document.getElementById('cnt').textContent = LOCATIONS.length + ' 处';
+
+  let map, markerLayer, poiLayer, activeId = null;
+  const DOMESTIC = new Set(['中国']);
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function scoreColor(s) {
+    if (s >= 60) return '#0f8a5f';
+    if (s >= 50) return '#2559d6';
+    if (s >= 45) return '#a86a10';
+    return '#8b93a3';
+  }
+
+  function renderList() {
+    const sorted = [...LOCATIONS].sort((a, b) => b.score - a.score);
+    listEl.innerHTML = '';
+    sorted.forEach(function (loc) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.dataset.id = loc.id;
+      row.innerHTML =
+        '<div class="score" style="background:' + scoreColor(loc.score) + '">' +
+          Math.round(loc.score) +
+        '</div>' +
+        '<div><div class="nm">' + esc(loc.name) + '</div>' +
+        '<div class="sub">' + esc(loc.grade) + ' 级 · ' + esc(loc.country || '') + '</div></div>';
+      row.addEventListener('click', function () { select(loc.id, true); });
+      listEl.appendChild(row);
+    });
+  }
+
+  function setActive(id) {
+    activeId = id;
+    Array.prototype.forEach.call(listEl.children, function (n) {
+      n.classList.toggle('active', n.dataset.id === id);
+    });
+  }
+
+  function markerSvg(color) {
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34">' +
+      '<path d="M13 33C13 33 25 20.5 25 12.5A12 12 0 1 0 1 12.5C1 20.5 13 33 13 33Z" fill="' + color +
+      '" stroke="#ffffff" stroke-width="2"/><circle cx="13" cy="12.5" r="4.6" fill="#ffffff"/></svg>'
+    );
+  }
+
+  function buildMarkers() {
+    const styles = {};
+    LOCATIONS.forEach(function (loc) {
+      styles[loc.id] = new TMap.MarkerStyle({
+        width: 26, height: 34, anchor: { x: 13, y: 33 }, src: markerSvg(scoreColor(loc.score))
+      });
+    });
+    const geometries = LOCATIONS.filter(function (l) { return l.geo; }).map(function (loc) {
+      return {
+        id: loc.id, styleId: loc.id,
+        position: new TMap.LatLng(loc.geo.lat, loc.geo.lng),
+        properties: { title: loc.name }
+      };
+    });
+    markerLayer = new TMap.MultiMarker({ map: map, styles: styles, geometries: geometries });
+    markerLayer.on('click', function (evt) {
+      const id = evt.geometry && evt.geometry.id;
+      if (id) select(id, false);
+    });
+  }
+
+  function select(id, pan) {
+    const loc = LOCATIONS.find(function (l) { return l.id === id; });
+    if (!loc) return;
+    setActive(id);
+    if (pan && map && loc.geo) {
+      map.easeTo({ center: new TMap.LatLng(loc.geo.lat, loc.geo.lng), zoom: 13.5 }, { duration: 600 });
+    }
+    const domestic = DOMESTIC.has(loc.country);
+    detailEl.innerHTML =
+      '<h3>' + esc(loc.name) + '</h3>' +
+      '<div class="muted">' + esc(loc.country) + ' · ' + esc(loc.city) + ' · ' + esc(loc.neighborhood) + '</div>' +
+      '<div style="margin:9px 0 6px"><span class="tag">综合 ' + esc(loc.score) + ' 分</span>' +
+      '<span class="tag">' + esc(loc.grade) + ' 级</span>' +
+      (domestic ? '<span class="tag">GCJ-02</span>' : '<span class="tag">WGS84</span>') + '</div>' +
+      '<div class="muted" style="margin-bottom:8px">' + esc(loc.summary || '') + '</div>' +
+      (domestic
+        ? '<div class="poi-btns">' +
+            '<button data-kw="学校">周边学校</button>' +
+            '<button data-kw="地铁站">地铁站</button>' +
+            '<button data-kw="医院">医院</button>' +
+            '<button data-kw="购物中心">商场</button>' +
+          '</div><div id="poiBox"></div>'
+        : '<div class="muted">海外地段暂不提供国内 POI 检索；坐标按 WGS84 展示，可能与底图存在偏移。</div>');
+
+    if (domestic) {
+      detailEl.querySelectorAll('.poi-btns button').forEach(function (btn) {
+        btn.addEventListener('click', function () { searchPoi(loc, btn.dataset.kw); });
+      });
+    }
+  }
+
+  function searchPoi(loc, keyword) {
+    const box = document.getElementById('poiBox');
+    if (!window.TMap || !TMap.service || !TMap.service.Search) {
+      box.innerHTML = '<div class="err">搜索服务未就绪（可能未加载 service 库或未授权）</div>';
+      return;
+    }
+    box.innerHTML = '<div class="muted" style="padding-top:8px">检索中…</div>';
+    const svc = new TMap.service.Search({ pageSize: 8 });
+    svc.searchNearby({
+      keyword: keyword,
+      center: new TMap.LatLng(loc.geo.lat, loc.geo.lng),
+      radius: 1500,
+      orderby: '_distance'
+    }).then(function (res) {
+      if (poiLayer) { poiLayer.setMap(null); poiLayer = null; }
+      if (!res || res.status !== 0 || !res.data || !res.data.length) {
+        box.innerHTML = '<div class="muted" style="padding-top:8px">1.5 公里内未找到「' + esc(keyword) + '」</div>';
+        return;
+      }
+      box.innerHTML = '<div class="muted" style="padding-top:8px">共 ' + esc(res.count) + ' 个结果，显示最近的 ' + esc(res.data.length) + ' 个</div>';
+      res.data.forEach(function (poi) {
+        const d = document.createElement('div');
+        d.className = 'poi';
+        const dist = poi._distance != null ? Math.round(poi._distance) + ' m' : '';
+        d.innerHTML = '<b>' + esc(poi.title) + '</b><div class="d">' + esc(poi.address || '') +
+          (dist ? ' · ' + esc(dist) : '') + '</div>';
+        box.appendChild(d);
+      });
+      poiLayer = new TMap.MultiMarker({
+        map: map,
+        styles: { poi: new TMap.MarkerStyle({ width: 16, height: 20, anchor: { x: 8, y: 20 },
+          src: markerSvg('#c2413b') }) },
+        geometries: res.data.filter(function (p) { return p.location; }).map(function (p, i) {
+          return { id: 'poi-' + i, styleId: 'poi', position: p.location };
+        })
+      });
+    }).catch(function (e) {
+      box.innerHTML = '<div class="err">检索失败：' + esc(e && e.message ? e.message : e) + '</div>';
+    });
+  }
+
+  function fail(msg) {
+    document.getElementById('map').innerHTML =
+      '<div class="err">地图加载失败：' + esc(msg) +
+      '<br><br>若在本地服务 127.0.0.1:8765 打开，请配置 TMAP_KEY（腾讯位置服务个人 key，免费额度足够自用）；' +
+      '若为无 key 预览，请通过 WorkBuddy 预览面板打开本页。</div>';
+  }
+
+  function boot() {
+    if (cfg.mode === 'key' && cfg.key) {
+      const s = document.createElement('script');
+      s.src = 'https://map.qq.com/api/gljs?v=1.exp&libraries=service&key=' + encodeURIComponent(cfg.key);
+      s.onload = init;
+      s.onerror = function () { fail('SDK 加载失败，请检查网络或 key 是否有效'); };
+      document.head.appendChild(s);
+    } else {
+      // 内置代理模式：SDK 不带 key，请求经本地代理转发，前端不暴露密钥
+      window._TMapSecurityConfig = {
+        serviceHost: 'http://127.0.0.1:__WB_HTTP_PORT__/_TMapService/_wbt/__WB_TMAP_SECRET__'
+      };
+      const s = document.createElement('script');
+      s.src = 'https://map.qq.com/api/gljs?v=1.exp&libraries=service';
+      s.onload = init;
+      s.onerror = function () { fail('SDK 加载失败，请检查网络'); };
+      document.head.appendChild(s);
+    }
+  }
+
+  function init() {
+    const first = LOCATIONS.find(function (l) { return l.geo; });
+    map = new TMap.Map('map', {
+      center: new TMap.LatLng(first.geo.lat, first.geo.lng),
+      zoom: 11,
+      pitch: 0
+    });
+    buildMarkers();
+  }
+
+  renderList();
+  boot();
+})();
+</script>
+</body>
+</html>
